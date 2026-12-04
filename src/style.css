@@ -88,10 +88,9 @@ button:disabled { opacity: 0.4; cursor: default; }
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transition: margin-left 0.2s ease;
 }
 #library.hidden {
-  margin-left: -320px;
+  display: none;
 }
 
 #library-header {

@@ -168,18 +168,22 @@ function drawKeys(playLineY) {
 
   // note labels
   ctx.textAlign = 'center';
-  const fontSize = Math.min(10, cw * 0.7);
-  ctx.font = `${fontSize}px system-ui`;
-  for (let n = noteRange.min; n <= noteRange.max; n++) {
-    const x = noteToX(n) + cw / 2;
-    const name = NOTE_NAMES[n % 12];
-    const octave = Math.floor(n / 12) - 1;
-    if (isBlack(n)) {
-      ctx.fillStyle = '#ccc';
-      ctx.fillText(name, x, keyTop + KEY_HEIGHT * 0.55);
-    } else {
-      ctx.fillStyle = '#666';
-      ctx.fillText(name + octave, x, h - 4);
+  const showAll = cw >= 14;
+  const showWhite = cw >= 8;
+  if (showWhite) {
+    const fontSize = Math.max(8, Math.min(13, cw * 0.6));
+    ctx.font = `bold ${fontSize}px system-ui`;
+    for (let n = noteRange.min; n <= noteRange.max; n++) {
+      const x = noteToX(n) + cw / 2;
+      const name = NOTE_NAMES[n % 12];
+      const octave = Math.floor(n / 12) - 1;
+      if (isBlack(n) && showAll) {
+        ctx.fillStyle = '#ccc';
+        ctx.fillText(name, x, keyTop + KEY_HEIGHT * 0.55);
+      } else if (!isBlack(n)) {
+        ctx.fillStyle = '#555';
+        ctx.fillText(name + octave, x, h - 5);
+      }
     }
   }
   ctx.textAlign = 'start';
