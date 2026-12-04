@@ -1,5 +1,6 @@
 import { Midi } from '@tonejs/midi';
 import * as Tone from 'tone';
+import { initLibrary } from './library.js';
 
 const BLACK_NOTES = new Set([1, 3, 6, 8, 10]);
 const PIXELS_PER_SECOND = 200;
@@ -380,3 +381,4 @@ window.addEventListener('keydown', (e) => {
 
 resize();
 drawFrame(0);
+initLibrary(loadMidi);

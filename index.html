@@ -8,6 +8,7 @@
 </head>
 <body>
   <div id="toolbar">
+    <button id="library-toggle" title="Bibliothèque">&#9776;</button>
     <label id="import-btn">
       Importer MIDI
       <input type="file" id="file-input" accept=".mid,.midi" hidden>
@@ -22,8 +23,18 @@
     <span id="time-display">0:00</span>
     <span id="file-name"></span>
   </div>
-  <div id="roll-container">
-    <canvas id="roll"></canvas>
+  <div id="main">
+    <aside id="library" class="hidden">
+      <div id="library-header">
+        <h3>Bibliothèque</h3>
+        <input type="text" id="library-search" placeholder="Rechercher...">
+      </div>
+      <div id="library-list"></div>
+      <div id="library-status"></div>
+    </aside>
+    <div id="roll-container">
+      <canvas id="roll"></canvas>
+    </div>
   </div>
   <script type="module" src="/src/main.js"></script>
 </body>
