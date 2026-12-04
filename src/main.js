@@ -375,22 +375,64 @@ speedInput.addEventListener('input', () => {
   if (wasPlaying) startPlayback();
 });
 
+// Tap/click to play/pause, swipe/scroll to seek
+let touchStartY = null;
+let touchMoved = false;
+let touchAccum = 0;
+
 canvas.addEventListener('click', (e) => {
   if (!midi) return;
-  const rect = canvas.getBoundingClientRect();
-  const clickY = e.clientY - rect.top;
-  const playLineY = canvas.height * PLAYLINE_Y_RATIO;
-  const currentT = getCurrentTime();
-  const pps = PIXELS_PER_SECOND;
-  const offset = (playLineY - clickY) / pps;
-  const newTime = Math.max(0, currentT + offset);
+  if (playing) pausePlayback();
+  else startPlayback();
+});
 
+canvas.addEventListener('wheel', (e) => {
+  if (!midi) return;
+  e.preventDefault();
+  seekBy((e.deltaY > 0 ? 1 : -1) * 2);
+}, { passive: false });
+
+canvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) {
+    touchStartY = e.touches[0].clientY;
+    touchMoved = false;
+    touchAccum = 0;
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchmove', (e) => {
+  if (touchStartY === null || !midi) return;
+  e.preventDefault();
+  touchMoved = true;
+  const dy = touchStartY - e.touches[0].clientY;
+  touchStartY = e.touches[0].clientY;
+  touchAccum += dy;
+  const threshold = 20;
+  while (touchAccum > threshold) { seekBy(1); touchAccum -= threshold; }
+  while (touchAccum < -threshold) { seekBy(-1); touchAccum += threshold; }
+}, { passive: false });
+
+canvas.addEventListener('touchend', (e) => {
+  if (!touchMoved && midi) {
+    e.preventDefault();
+    if (playing) pausePlayback();
+    else startPlayback();
+  }
+  touchStartY = null;
+  touchAccum = 0;
+});
+
+function seekBy(seconds) {
   const wasPlaying = playing;
   if (wasPlaying) pausePlayback();
-  pausedAt = newTime;
+  pausedAt = Math.max(0, getCurrentTime() + seconds);
+  if (midi && pausedAt > midi.duration) pausedAt = midi.duration;
   if (wasPlaying) startPlayback();
-  else drawFrame(pausedAt);
-});
+  else {
+    drawFrame(pausedAt);
+    timeDisplay.textContent = formatTime(pausedAt);
+  }
+}
 
 function handleResize() {
   resize();
