@@ -1,34 +1,47 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+html {
+  height: 100%;
+  overflow: hidden;
+}
+
 body {
   background: #1a1a2e;
   color: #eee;
   font-family: system-ui, sans-serif;
-  height: 100vh;
+  height: 100dvh;
+  height: 100vh; /* fallback */
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 #toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
+  gap: 8px;
+  padding: 6px 10px;
   background: #16213e;
   border-bottom: 1px solid #0f3460;
   flex-shrink: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
 }
 
 #import-btn {
   background: #0f3460;
   color: #e94560;
-  padding: 6px 14px;
+  padding: 6px 10px;
   border-radius: 6px;
   cursor: pointer;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 #import-btn:hover { background: #1a4a7a; }
 
@@ -36,10 +49,11 @@ button {
   background: #0f3460;
   color: #eee;
   border: none;
-  padding: 6px 14px;
+  padding: 6px 10px;
   border-radius: 6px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 13px;
+  flex-shrink: 0;
 }
 button:hover:not(:disabled) { background: #1a4a7a; }
 button:disabled { opacity: 0.4; cursor: default; }
@@ -47,30 +61,35 @@ button:disabled { opacity: 0.4; cursor: default; }
 #speed-control {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
+  gap: 4px;
+  font-size: 12px;
+  flex-shrink: 1;
+  min-width: 0;
 }
-#speed { width: 80px; }
-#speed-label { min-width: 28px; }
+#speed { width: 60px; flex-shrink: 1; min-width: 40px; }
+#speed-label { min-width: 24px; }
 
 #time-display {
   font-variant-numeric: tabular-nums;
-  font-size: 14px;
+  font-size: 13px;
   color: #aaa;
+  flex-shrink: 0;
 }
 
 #file-name {
-  font-size: 13px;
+  font-size: 12px;
   color: #666;
   margin-left: auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 #library-toggle {
   font-size: 18px;
-  padding: 4px 10px;
+  padding: 4px 8px;
   line-height: 1;
 }
 
@@ -78,6 +97,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   flex: 1;
   display: flex;
   overflow: hidden;
+  min-height: 0;
 }
 
 #library {
@@ -111,7 +131,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   border: 1px solid #0f3460;
   border-radius: 6px;
   color: #eee;
-  font-size: 13px;
+  font-size: 16px; /* prevents iOS zoom on focus */
   outline: none;
 }
 #library-search:focus {
@@ -121,17 +141,21 @@ button:disabled { opacity: 0.4; cursor: default; }
 #library-list {
   flex: 1;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 4px 0;
 }
 
 .lib-item {
-  padding: 8px 12px;
+  padding: 10px 12px;
   cursor: pointer;
   border-bottom: 1px solid rgba(255,255,255,0.04);
   transition: background 0.1s;
 }
 .lib-item:hover {
   background: rgba(233, 69, 96, 0.15);
+}
+.lib-item:active {
+  background: rgba(233, 69, 96, 0.3);
 }
 .lib-item.loading {
   opacity: 0.5;
@@ -156,16 +180,42 @@ button:disabled { opacity: 0.4; cursor: default; }
   color: #555;
   text-align: center;
   border-top: 1px solid #0f3460;
+  flex-shrink: 0;
 }
 
 #roll-container {
   flex: 1;
   position: relative;
   overflow: hidden;
+  min-width: 0;
 }
 
 #roll {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none;
+}
+
+/* Mobile: hide speed label text, shrink file name */
+@media (max-width: 700px) {
+  #speed-control label { display: none; }
+  #file-name { display: none; }
+  #toolbar { gap: 6px; padding: 6px 8px; }
+}
+
+/* Mobile landscape: library takes full width as overlay */
+@media (max-height: 500px) {
+  #library {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 280px;
+    z-index: 10;
+    box-shadow: 4px 0 20px rgba(0,0,0,0.5);
+  }
+  #toolbar { padding: 4px 8px; }
+  button { padding: 4px 8px; font-size: 12px; }
+  #import-btn { padding: 4px 8px; font-size: 12px; }
 }

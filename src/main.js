@@ -6,7 +6,10 @@ const BLACK_NOTES = new Set([1, 3, 6, 8, 10]);
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const PIXELS_PER_SECOND = 200;
 const PLAYLINE_Y_RATIO = 0.85;
-const KEY_HEIGHT = 48;
+
+function getKeyHeight() {
+  return window.innerHeight < 500 ? 32 : 48;
+}
 
 let midi = null;
 let allNotes = [];
@@ -61,6 +64,7 @@ function colWidth() {
 }
 
 function drawFrame(currentTime) {
+  const KEY_HEIGHT = getKeyHeight();
   const w = canvas.width;
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
@@ -137,6 +141,7 @@ function drawFrame(currentTime) {
 }
 
 function drawKeys(playLineY) {
+  const KEY_HEIGHT = getKeyHeight();
   const w = canvas.width;
   const h = canvas.height;
   const keyTop = h - KEY_HEIGHT;
@@ -218,16 +223,12 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 function resize() {
-  const dpr = window.devicePixelRatio || 1;
   const container = document.getElementById('roll-container');
   const rect = container.getBoundingClientRect();
-  canvas.width = rect.width * dpr;
-  canvas.height = rect.height * dpr;
-  canvas.style.width = rect.width + 'px';
-  canvas.style.height = rect.height + 'px';
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   canvas.width = rect.width;
   canvas.height = rect.height;
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = rect.height + 'px';
 }
 
 function getCurrentTime() {
@@ -391,10 +392,15 @@ canvas.addEventListener('click', (e) => {
   else drawFrame(pausedAt);
 });
 
-window.addEventListener('resize', () => {
+function handleResize() {
   resize();
   drawFrame(getCurrentTime());
-});
+}
+window.addEventListener('resize', handleResize);
+screen.orientation?.addEventListener('change', handleResize);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', handleResize);
+}
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' && midi) {
