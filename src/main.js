@@ -388,7 +388,7 @@ canvas.addEventListener('click', (e) => {
 canvas.addEventListener('wheel', (e) => {
   if (!midi) return;
   e.preventDefault();
-  seekByPixels(e.deltaY);
+  seekByPixels(-e.deltaY);
 }, { passive: false });
 
 canvas.addEventListener('touchstart', (e) => {
@@ -404,7 +404,7 @@ canvas.addEventListener('touchmove', (e) => {
   touchMoved = true;
   const dy = e.touches[0].clientY - touchStartY;
   touchStartY = e.touches[0].clientY;
-  seekByPixels(-dy);
+  seekByPixels(dy);
 }, { passive: false });
 
 canvas.addEventListener('touchend', (e) => {
