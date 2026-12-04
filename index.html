@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Piano Roll</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <div id="toolbar">
+    <label id="import-btn">
+      Importer MIDI
+      <input type="file" id="file-input" accept=".mid,.midi" hidden>
+    </label>
+    <button id="play-btn" disabled>Play</button>
+    <button id="stop-btn" disabled>Stop</button>
+    <div id="speed-control">
+      <label for="speed">Vitesse</label>
+      <input type="range" id="speed" min="0.25" max="2" step="0.25" value="1">
+      <span id="speed-label">1x</span>
+    </div>
+    <span id="time-display">0:00</span>
+    <span id="file-name"></span>
+  </div>
+  <div id="roll-container">
+    <canvas id="roll"></canvas>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

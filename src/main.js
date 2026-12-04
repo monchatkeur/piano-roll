@@ -1,0 +1,382 @@
+import { Midi } from '@tonejs/midi';
+import * as Tone from 'tone';
+
+const BLACK_NOTES = new Set([1, 3, 6, 8, 10]);
+const PIXELS_PER_SECOND = 200;
+const PLAYLINE_Y_RATIO = 0.85;
+const KEY_HEIGHT = 48;
+
+let midi = null;
+let allNotes = [];
+let noteRange = { min: 48, max: 72 };
+let playing = false;
+let startTime = 0;
+let pausedAt = 0;
+let speed = 1;
+let synth = null;
+let scheduledEvents = [];
+let animFrame = null;
+
+const fileInput = document.getElementById('file-input');
+const playBtn = document.getElementById('play-btn');
+const stopBtn = document.getElementById('stop-btn');
+const speedInput = document.getElementById('speed');
+const speedLabel = document.getElementById('speed-label');
+const timeDisplay = document.getElementById('time-display');
+const fileNameEl = document.getElementById('file-name');
+const canvas = document.getElementById('roll');
+const ctx = canvas.getContext('2d');
+
+function isBlack(n) {
+  return BLACK_NOTES.has(n % 12);
+}
+
+function getTrackColor(trackIndex) {
+  const colors = [
+    '#e94560', '#00d2ff', '#ffd700', '#50fa7b',
+    '#ff79c6', '#bd93f9', '#ff6e40', '#69ff94',
+  ];
+  return colors[trackIndex % colors.length];
+}
+
+function getTrackActiveColor(trackIndex) {
+  const colors = [
+    '#ff6b83', '#33ddff', '#ffe433', '#76ff96',
+    '#ff9ad8', '#d1b3ff', '#ff9573', '#8fffb0',
+  ];
+  return colors[trackIndex % colors.length];
+}
+
+function noteToX(noteNum) {
+  const range = noteRange.max - noteRange.min + 1;
+  const colW = canvas.width / range;
+  return (noteNum - noteRange.min) * colW;
+}
+
+function colWidth() {
+  const range = noteRange.max - noteRange.min + 1;
+  return canvas.width / range;
+}
+
+function drawFrame(currentTime) {
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const playLineY = h * PLAYLINE_Y_RATIO;
+  const pps = PIXELS_PER_SECOND;
+  const cw = colWidth();
+  const range = noteRange.max - noteRange.min + 1;
+
+  // background lanes
+  for (let n = noteRange.min; n <= noteRange.max; n++) {
+    const x = noteToX(n);
+    ctx.fillStyle = isBlack(n) ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.07)';
+    ctx.fillRect(x, 0, cw, h - KEY_HEIGHT);
+    // subtle separator
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    ctx.fillRect(x, 0, 1, h - KEY_HEIGHT);
+  }
+
+  // C markers
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.font = '10px system-ui';
+  for (let n = noteRange.min; n <= noteRange.max; n++) {
+    if (n % 12 === 0) {
+      const x = noteToX(n);
+      ctx.fillRect(x, 0, 1, h - KEY_HEIGHT);
+    }
+  }
+
+  // play line
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, playLineY);
+  ctx.lineTo(w, playLineY);
+  ctx.stroke();
+
+  // notes
+  const gap = 2;
+  for (const note of allNotes) {
+    const timeDelta = note.time - currentTime;
+    const noteTopY = playLineY - timeDelta * pps - note.duration * pps;
+    const noteBottomY = playLineY - timeDelta * pps;
+
+    if (noteBottomY < -50 || noteTopY > h) continue;
+
+    const x = noteToX(note.midi);
+    const noteH = Math.max(note.duration * pps, 4);
+    const active = currentTime >= note.time && currentTime < note.time + note.duration;
+
+    ctx.fillStyle = active ? getTrackActiveColor(note.track) : getTrackColor(note.track);
+    ctx.globalAlpha = active ? 1 : 0.8;
+
+    const r = Math.min(3, cw / 4);
+    roundRect(ctx, x + gap / 2, noteTopY, cw - gap, noteH, r);
+
+    ctx.globalAlpha = 1;
+  }
+
+  // piano keys at bottom
+  drawKeys(playLineY);
+}
+
+function drawKeys(playLineY) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const keyTop = h - KEY_HEIGHT;
+  const cw = colWidth();
+
+  // white keys first
+  for (let n = noteRange.min; n <= noteRange.max; n++) {
+    const x = noteToX(n);
+    if (!isBlack(n)) {
+      ctx.fillStyle = '#e8e8e8';
+      ctx.fillRect(x, keyTop, cw, KEY_HEIGHT);
+      ctx.strokeStyle = '#999';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, keyTop, cw, KEY_HEIGHT);
+    }
+  }
+  // black keys on top
+  for (let n = noteRange.min; n <= noteRange.max; n++) {
+    const x = noteToX(n);
+    if (isBlack(n)) {
+      ctx.fillStyle = '#222';
+      ctx.fillRect(x, keyTop, cw, KEY_HEIGHT * 0.65);
+    }
+  }
+
+  // active key highlights
+  for (const note of allNotes) {
+    const t = getCurrentTime();
+    if (t >= note.time && t < note.time + note.duration) {
+      const x = noteToX(note.midi);
+      ctx.fillStyle = getTrackColor(note.track);
+      ctx.globalAlpha = 0.7;
+      if (isBlack(note.midi)) {
+        ctx.fillRect(x, keyTop, cw, KEY_HEIGHT * 0.65);
+      } else {
+        ctx.fillRect(x, keyTop, cw, KEY_HEIGHT);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // C labels
+  ctx.fillStyle = '#666';
+  ctx.font = '10px system-ui';
+  for (let n = noteRange.min; n <= noteRange.max; n++) {
+    if (n % 12 === 0) {
+      const x = noteToX(n);
+      ctx.fillText(`C${Math.floor(n / 12) - 1}`, x + 2, h - 4);
+    }
+  }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  if (h < 1 || w < 1) return;
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.fill();
+}
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  const container = document.getElementById('roll-container');
+  const rect = container.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = rect.height + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  canvas.width = rect.width;
+  canvas.height = rect.height;
+}
+
+function getCurrentTime() {
+  if (!playing) return pausedAt;
+  return pausedAt + (Tone.now() - startTime) * speed;
+}
+
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return `${m}:${sec.toString().padStart(2, '0')}`;
+}
+
+function animate() {
+  const t = getCurrentTime();
+  drawFrame(t);
+  timeDisplay.textContent = formatTime(t);
+
+  if (midi && t > midi.duration + 2) {
+    stopPlayback();
+    return;
+  }
+  animFrame = requestAnimationFrame(animate);
+}
+
+function scheduleNotes(fromTime) {
+  cancelScheduled();
+  if (!synth) {
+    synth = new Tone.PolySynth(Tone.Synth, {
+      maxPolyphony: 32,
+      voice: Tone.Synth,
+      options: {
+        oscillator: { type: 'triangle' },
+        envelope: { attack: 0.02, decay: 0.3, sustain: 0.4, release: 0.8 },
+      },
+    }).toDestination();
+    synth.volume.value = -6;
+  }
+
+  for (const note of allNotes) {
+    if (note.time + note.duration < fromTime) continue;
+    const delay = (note.time - fromTime) / speed;
+    if (delay < 0) continue;
+    const dur = note.duration / speed;
+    scheduledEvents.push(
+      setTimeout(() => {
+        if (playing) {
+          synth.triggerAttackRelease(
+            Tone.Frequency(note.midi, 'midi').toFrequency(),
+            dur,
+            undefined,
+            note.velocity,
+          );
+        }
+      }, delay * 1000),
+    );
+  }
+}
+
+function cancelScheduled() {
+  for (const id of scheduledEvents) clearTimeout(id);
+  scheduledEvents = [];
+  if (synth) synth.releaseAll();
+}
+
+async function startPlayback() {
+  await Tone.start();
+  playing = true;
+  startTime = Tone.now();
+  playBtn.textContent = 'Pause';
+  stopBtn.disabled = false;
+  scheduleNotes(pausedAt);
+  animate();
+}
+
+function pausePlayback() {
+  pausedAt = getCurrentTime();
+  playing = false;
+  playBtn.textContent = 'Play';
+  cancelScheduled();
+  if (animFrame) cancelAnimationFrame(animFrame);
+}
+
+function stopPlayback() {
+  pausedAt = 0;
+  playing = false;
+  playBtn.textContent = 'Play';
+  stopBtn.disabled = true;
+  cancelScheduled();
+  if (animFrame) cancelAnimationFrame(animFrame);
+  drawFrame(0);
+  timeDisplay.textContent = '0:00';
+}
+
+function loadMidi(arrayBuffer, fileName) {
+  midi = new Midi(arrayBuffer);
+  allNotes = [];
+  midi.tracks.forEach((track, i) => {
+    track.notes.forEach((note) => {
+      allNotes.push({
+        midi: note.midi,
+        time: note.time,
+        duration: note.duration,
+        velocity: note.velocity,
+        track: i,
+      });
+    });
+  });
+  allNotes.sort((a, b) => a.time - b.time);
+
+  if (allNotes.length > 0) {
+    const midiNotes = allNotes.map((n) => n.midi);
+    noteRange.min = Math.max(0, Math.min(...midiNotes) - 2);
+    noteRange.max = Math.min(127, Math.max(...midiNotes) + 2);
+  }
+
+  fileNameEl.textContent = fileName;
+  playBtn.disabled = false;
+  stopPlayback();
+}
+
+// --- Events ---
+
+fileInput.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => loadMidi(reader.result, file.name);
+  reader.readAsArrayBuffer(file);
+});
+
+playBtn.addEventListener('click', () => {
+  if (playing) pausePlayback();
+  else startPlayback();
+});
+
+stopBtn.addEventListener('click', stopPlayback);
+
+speedInput.addEventListener('input', () => {
+  const wasPlaying = playing;
+  if (wasPlaying) pausePlayback();
+  speed = parseFloat(speedInput.value);
+  speedLabel.textContent = speed + 'x';
+  if (wasPlaying) startPlayback();
+});
+
+canvas.addEventListener('click', (e) => {
+  if (!midi) return;
+  const rect = canvas.getBoundingClientRect();
+  const clickY = e.clientY - rect.top;
+  const playLineY = canvas.height * PLAYLINE_Y_RATIO;
+  const currentT = getCurrentTime();
+  const pps = PIXELS_PER_SECOND;
+  const offset = (playLineY - clickY) / pps;
+  const newTime = Math.max(0, currentT + offset);
+
+  const wasPlaying = playing;
+  if (wasPlaying) pausePlayback();
+  pausedAt = newTime;
+  if (wasPlaying) startPlayback();
+  else drawFrame(pausedAt);
+});
+
+window.addEventListener('resize', () => {
+  resize();
+  drawFrame(getCurrentTime());
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && midi) {
+    e.preventDefault();
+    if (playing) pausePlayback();
+    else startPlayback();
+  }
+});
+
+resize();
+drawFrame(0);
