@@ -100,6 +100,8 @@ function drawFrame(currentTime) {
 
   // notes
   const gap = 2;
+  const noteFontSize = Math.max(7, Math.min(11, cw * 0.55));
+  const showNoteLabels = cw >= 12;
   for (const note of allNotes) {
     const timeDelta = note.time - currentTime;
     const noteTopY = playLineY - timeDelta * pps - note.duration * pps;
@@ -116,6 +118,16 @@ function drawFrame(currentTime) {
 
     const r = Math.min(3, cw / 4);
     roundRect(ctx, x + gap / 2, noteTopY, cw - gap, noteH, r);
+
+    if (showNoteLabels && noteH >= noteFontSize + 2) {
+      const name = NOTE_NAMES[note.midi % 12];
+      const octave = Math.floor(note.midi / 12) - 1;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.font = `bold ${noteFontSize}px system-ui`;
+      ctx.textAlign = 'center';
+      ctx.fillText(name + octave, x + cw / 2, noteTopY + noteFontSize + 2);
+      ctx.textAlign = 'start';
+    }
 
     ctx.globalAlpha = 1;
   }
