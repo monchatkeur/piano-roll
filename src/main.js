@@ -3,6 +3,7 @@ import * as Tone from 'tone';
 import { initLibrary } from './library.js';
 
 const BLACK_NOTES = new Set([1, 3, 6, 8, 10]);
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const PIXELS_PER_SECOND = 200;
 const PLAYLINE_Y_RATIO = 0.85;
 const KEY_HEIGHT = 48;
@@ -165,15 +166,23 @@ function drawKeys(playLineY) {
     }
   }
 
-  // C labels
-  ctx.fillStyle = '#666';
-  ctx.font = '10px system-ui';
+  // note labels
+  ctx.textAlign = 'center';
+  const fontSize = Math.min(10, cw * 0.7);
+  ctx.font = `${fontSize}px system-ui`;
   for (let n = noteRange.min; n <= noteRange.max; n++) {
-    if (n % 12 === 0) {
-      const x = noteToX(n);
-      ctx.fillText(`C${Math.floor(n / 12) - 1}`, x + 2, h - 4);
+    const x = noteToX(n) + cw / 2;
+    const name = NOTE_NAMES[n % 12];
+    const octave = Math.floor(n / 12) - 1;
+    if (isBlack(n)) {
+      ctx.fillStyle = '#ccc';
+      ctx.fillText(name, x, keyTop + KEY_HEIGHT * 0.55);
+    } else {
+      ctx.fillStyle = '#666';
+      ctx.fillText(name + octave, x, h - 4);
     }
   }
+  ctx.textAlign = 'start';
 }
 
 function roundRect(ctx, x, y, w, h, r) {
