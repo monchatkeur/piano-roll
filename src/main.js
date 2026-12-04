@@ -378,7 +378,6 @@ speedInput.addEventListener('input', () => {
 // Tap/click to play/pause, swipe/scroll to seek
 let touchStartY = null;
 let touchMoved = false;
-let touchAccum = 0;
 
 canvas.addEventListener('click', (e) => {
   if (!midi) return;
@@ -389,14 +388,13 @@ canvas.addEventListener('click', (e) => {
 canvas.addEventListener('wheel', (e) => {
   if (!midi) return;
   e.preventDefault();
-  seekBy((e.deltaY > 0 ? -1 : 1) * 5);
+  seekByPixels(e.deltaY);
 }, { passive: false });
 
 canvas.addEventListener('touchstart', (e) => {
   if (e.touches.length === 1) {
     touchStartY = e.touches[0].clientY;
     touchMoved = false;
-    touchAccum = 0;
   }
 }, { passive: true });
 
@@ -406,10 +404,7 @@ canvas.addEventListener('touchmove', (e) => {
   touchMoved = true;
   const dy = e.touches[0].clientY - touchStartY;
   touchStartY = e.touches[0].clientY;
-  touchAccum += dy;
-  const threshold = 15;
-  while (touchAccum > threshold) { seekBy(3); touchAccum -= threshold; }
-  while (touchAccum < -threshold) { seekBy(-3); touchAccum += threshold; }
+  seekByPixels(-dy);
 }, { passive: false });
 
 canvas.addEventListener('touchend', (e) => {
@@ -419,10 +414,10 @@ canvas.addEventListener('touchend', (e) => {
     else startPlayback();
   }
   touchStartY = null;
-  touchAccum = 0;
 });
 
-function seekBy(seconds) {
+function seekByPixels(px) {
+  const seconds = px / PIXELS_PER_SECOND;
   const wasPlaying = playing;
   if (wasPlaying) pausePlayback();
   pausedAt = Math.max(0, getCurrentTime() + seconds);
